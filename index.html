@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Des fleurs en code</title>
+<meta name="claude:search" content="Une dédicace en espagnol, « Para mi cubana », avec le drapeau cubain, au-dessus d'un bouquet de fleurs génératif dessiné uniquement avec des lettres : les roses sont écrites en « rose », les lys en « lily », le papier en « paper » et le papillon en « morpho ». Le bouquet se construit point par point pendant qu’un petit mot doux en espagnol s’écrit en dessous, puis on peut le tourner et zoomer pour lire les mots. Art ASCII en 3D sur fond noir, façon creative coding.">
+<link rel="artifact-thumbnail" href="thumb.png">
+<meta property="og:title" content="Para mi cubana 🇨🇺">
+<meta property="og:description" content="Tengo unas flores para ti. Ábrelas 🌸">
+<meta property="og:image" content="https://massiasquantin.github.io/para-mi-cubana/thumb.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://massiasquantin.github.io/para-mi-cubana/"><meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Instrument+Sans:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f3e6ea;--dim:#8a7f84;--rose:#f07a9c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header{position:fixed;top:0;left:0;right:0;padding:18px 20px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+.flag{width:1.25em;height:auto;vertical-align:-.08em;margin-right:.35em;border-radius:3px}
+h1{margin:0;font-size:clamp(22px,4vw,34px);line-height:1.05;font-weight:600;max-width:12em}
+header p{margin:6px 0 0;color:var(--dim);font-size:14px;max-width:30em}
+nav{display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+button{font:600 14px/1 "Instrument Sans",sans-serif;color:var(--ink);background:#1a1215;border:1px solid #3a2a30;border-radius:999px;padding:0 16px;height:44px;cursor:pointer}
+button:hover{background:#2a1c21}
+button:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+#code{display:flex;flex-direction:column;justify-content:flex-end;color:#f6d3de;position:fixed;left:0;right:0;bottom:0;height:31vh;padding:14px 20px 18px;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace;background:linear-gradient(transparent,#000 22%);pointer-events:none;overflow:hidden}
+#code .h{color:#d9d0d3;margin:0 0 8px;font-size:13px}
+#lines div{white-space:pre-wrap;display:flex;gap:16px}
+#lines .n{color:#4c4448;width:2.5em;text-align:right;flex:none}
+.k{color:#c792ea}.s{color:#c3e88d}.d{color:#f78c6c}.c{color:#6b6266}
+#code.done{height:auto;max-height:75vh;padding-top:48px;background:linear-gradient(transparent,rgba(0,0,0,.85) 48px)}
+.cur{display:inline-block;width:.6em;height:1.1em;background:#d9d0d3;vertical-align:-2px;animation:b 1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cur{animation:none}}
+.short{display:none}
+@media(max-width:600px){header{padding:14px 14px}#code{font-size:12px;padding-inline:12px;height:27vh}#lines .n{width:2em}.long{display:none}.short{display:block}nav{flex-direction:column;gap:6px}button{height:36px;padding:0 12px;font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Ramo de flores hecho de letras, para girar y acercar"></canvas>
+<header>
+  <div>
+    <h1><svg class="flag" viewBox="0 0 30 20" aria-label="Bandera de Cuba" role="img"><rect width="30" height="20" fill="#002a8f"/><rect y="4" width="30" height="4" fill="#fff"/><rect y="12" width="30" height="4" fill="#fff"/><path d="M0 0L17.3 10L0 20Z" fill="#cf142b"/><path fill="#fff" d="M5.8 6.6l.9 2.6h2.7l-2.2 1.6.8 2.6-2.2-1.6-2.2 1.6.8-2.6-2.2-1.6h2.7z"/></svg>Para mi cubana</h1>
+    <p class="long">Flores que nunca se marchitan. Haz zoom: las rosas están escritas con «rose», los lirios con «lily», el papel con «paper» y la mariposa con «morpho». Desliza para girar, pellizca o usa la rueda para acercar.</p>
+    <p class="short">Flores que nunca se marchitan. Pellizca para leer las flores.</p>
+  </div>
+  <nav><button id="replay">Repetir</button><button id="reset">Centrar</button></nav>
+</header>
+<section id="code" aria-hidden="true"><div class="h">para Lisy ☪️</div><div id="lines"></div></section>
+<script>
+{
+const TAU=Math.PI*2, cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const norm=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const basis=n=>{n=norm(n);const t1=norm(cross(Math.abs(n[1])<.95?[0,1,0]:[1,0,0],n));return [t1,n,cross(n,t1)]};
+const place=(pos,B,l)=>[0,1,2].map(i=>pos[i]+l[0]*B[0][i]+l[1]*B[1][i]+l[2]*B[2][i]);
+const col=(c,t)=>'rgb('+c.map(v=>Math.max(0,Math.min(255,v*t|0))).join(',')+')';
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const lerp=(a,b,t)=>a+(b-a)*t;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const Ld=norm([-.5,.6,.75]);
+
+/* ---- parts: each returns [{p:[x,y,z], c:'rgb', ch, ...}] ---- */
+const parts=[];
+function part(name,a,b,pts){pts.forEach((p,i)=>p.o=a+(b-a)*i/pts.length);parts.push({name,a,b,pts})}
+const word=(w,i)=>w[i%w.length];
+
+// paper cone
+const top=a=>.3+.25*Math.max(0,-Math.sin(a));
+{const pts=[],PAPER=[236,168,186],NA=84,NS=28;let i=0;
+ for(let si=0;si<=NS;si++){const s=si/NS;
+  for(let ai=0;ai<NA;ai++){const a=ai/NA*TAU+si*.013;
+   let r=lerp(.07,.72,s**.9)*(1+.06*Math.sin(7*a))*(1+.05*Math.sin(Math.PI*s));
+   const y=lerp(-.5,top(a),s),n=norm([Math.cos(a),.55,Math.sin(a)]);
+   const fold=.5+.5*Math.cos(7*a);
+   let t=.5+.5*Math.max(0,n[0]*Ld[0]+n[1]*Ld[1]+n[2]*Ld[2])-.12*fold;
+   const c=s>.96?mix(PAPER,[255,228,234],.7):PAPER;
+   pts.push({p:[r*Math.cos(a),y,r*Math.sin(a)],c:col(c,t+.15),ch:word('paper',i++)})}}
+ // tail below the ribbon
+ for(let si=0;si<=9;si++){const s=si/9;
+  for(let ai=0;ai<26;ai++){const a=ai/26*TAU;const r=lerp(.075,.2,s)*(1+.1*Math.sin(5*a+s*3));
+   const t=.55+.45*Math.max(0,Math.cos(a)*Ld[0]+Math.sin(a)*Ld[2]);
+   pts.push({p:[r*Math.cos(a),lerp(-.52,-1,s),r*Math.sin(a)],c:col(PAPER,t+.1),ch:word('paper',i++)})}}
+ pts.sort((u,v)=>u.p[1]-v.p[1]);
+ part('paper',0,.28,pts)}
+
+// ribbon + bow
+{const pts=[],CR=[246,236,230];let i=0;
+ for(let a=0;a<44;a++)for(let b=0;b<6;b++){const A=a/44*TAU,B=b/6*TAU,R=.1+.03*Math.cos(B);
+  const t=.55+.45*Math.max(0,Math.cos(A)*Ld[0]+Math.sin(A)*Ld[2]);
+  pts.push({p:[R*Math.cos(A),-.5+.03*Math.sin(B),R*Math.sin(A)],c:col(CR,t+.1),ch:word('ribbon',i++)})}
+ for(const s of[-1,1]){
+  for(let k=0;k<40;k++)for(let w=0;w<4;w++){const t=k/40*TAU;
+   pts.push({p:[s*.16*(1-Math.cos(t))/1.2+s*.02,-.5+.07*Math.sin(t)+(w-1.5)*.012,.13+.03*Math.sin(t)],c:col(CR,.75+.25*Math.sin(t)),ch:word('ribbon',i++)})}
+  for(let k=0;k<22;k++)for(let w=0;w<3;w++){const t=k/22;
+   pts.push({p:[s*(.03+.1*t)+(w-1)*.012,-.52-.32*t,.13+.04*Math.sin(t*6)],c:col(CR,.85-.2*t),ch:word('ribbon',i++)})}}
+ part('ribbon',.28,.36,pts)}
+
+// flower spots on a dome
+const roseSpots=[[0,.04],[.22,.12],[-.22,.12],[.12,-.18],[-.14,-.2],[.02,.3],[-.34,-.04],[.34,-.06]];
+const lilySpots=[0.25,1.05,2.05,3.0,4.15,5.4].map((a,k)=>[.5*Math.cos(a)*(k%2?1:.92),.46*Math.sin(a)]);
+const domeY=(x,z,o=0)=>.42+.42*(1-(Math.hypot(x,z)/.62)**2)+o;
+
+// leaves
+{const pts=[],G1=[48,98,52],G2=[96,150,80];let i=0;
+ for(let k=0;k<14;k++){const a=k/14*TAU+rnd()*.35;
+  const pos=[.58*Math.cos(a),top(a)-.04,.58*Math.sin(a)],B=basis([Math.cos(a)*1.4,1,Math.sin(a)*1.4]),L=.28+rnd()*.1;
+  for(let ti=0;ti<=12;ti++)for(let wi=0;wi<5;wi++){const t=ti/12,w=wi/4*2-1;
+   const l=[w*.075*Math.sin(Math.PI*t),t*L,-.35*L*t*t-Math.abs(w)*.015];
+   pts.push({p:place(pos,B,l),c:col(mix(G1,G2,.5+.5*w*(1-t)),.9+.2*t),ch:word('leaf',i++)})}}
+ part('leaf',.36,.46,pts)}
+
+// roses
+{const pts=[],palette=[[200,38,72],[226,96,128],[240,176,186],[176,28,54]],n=[2,2,3,3,5,5,5,5];
+ roseSpots.forEach(([x,z],ri)=>{let i=0;const s=.21+rnd()*.04,pos=[x,domeY(x,z),z],B=basis([x*1.4,1,z*1.4]),C=palette[ri%4];
+  for(let j=0;j<8;j++){const R=s*(.12+.12*j),np=n[j];
+   for(let k=0;k<np;k++){const c=j*2.39996+k*TAU/np+ri,span=TAU/np*.62;
+    for(let ui=0;ui<=5;ui++)for(let vi=0;vi<5;vi++){const u=ui/5,v=vi/4*2-1;
+     const ang=c+v*span*(.6+.4*u),rr=R*(.55+.45*u)+R*.4*u*u*(j/7),y=s*.75*u*(1-j*.06);
+     const t=.45+.55*(j/7)*(.6+.4*u)-.12*Math.abs(v)+.1*u;
+     pts.push({p:place(pos,B,[rr*Math.cos(ang),y,rr*Math.sin(ang)]),c:col(C,t),ch:word('rose',i++)})}}}});
+ part('rose',.46,.7,pts)}
+
+// lilies
+{const pts=[],PK=[214,62,118],WH=[252,222,232],SP=[130,26,58];
+ lilySpots.forEach(([x,z],li)=>{let i=0,j=0;const s=.42,pos=[x,domeY(x,z,-.06),z],B=basis([x*3,1,z*3]);
+  for(let k=0;k<6;k++){const a=k*TAU/6+li*.5+(k%2?.12:0),ca=Math.cos(a),sa=Math.sin(a),L=s*(k%2?.92:1);
+   for(let ti=0;ti<=15;ti++)for(let wi=0;wi<8;wi++){const t=ti/15,w=wi/7*2-1;
+    const d=L*t,lat=w*L*.2*Math.sin(Math.PI*t**.8),y=L*(.55*t-.75*t**3)-Math.abs(w)*.012;
+    let c=mix(PK,WH,Math.abs(w)**.7*.85+t*.15);
+    if(t>.12&&t<.5&&Math.abs(w)<.6&&rnd()<.14)c=SP;
+    pts.push({p:place(pos,B,[d*ca-lat*sa,y,d*sa+lat*ca]),c:col(c,.8+.25*t),ch:word('lily',i++)})}}
+  for(let k=0;k<6;k++){const a=k*TAU/6+.4;
+   for(let q=0;q<8;q++){const t=q/7,r=.09*t;
+    pts.push({p:place(pos,B,[r*Math.cos(a),.03+.17*t,r*Math.sin(a)]),c:q>5?'rgb(150,70,38)':'rgb(225,235,190)',ch:word('bloom',j++)})}}});
+ part('lily',.7,.92,pts)}
+
+// butterfly (local coords, flapped each frame)
+const bfPos=[.72,1.12,.22],bfB=basis([.35,1,.3]);
+{const pts=[],IN=[22,58,170],OUT=[90,178,255],EDGE=[16,20,42];let i=0,j=0;
+ const wing=(f0,f1,rm,steps)=>{for(let fi=0;fi<=steps;fi++){const f=lerp(f0,f1,fi/steps),R=rm*(.75+.25*Math.sin((f-f0)/(f1-f0)*Math.PI));
+   for(let ri=1;ri<=9;ri++){const q=ri/9,r=R*q;
+    for(const s of[-1,1])pts.push({lx:s*r*Math.cos(f),lz:r*Math.sin(f),c:col(q>.86?EDGE:mix(IN,OUT,q),1),ch:word('morpho',i++),bf:1})}}};
+ wing(-.15,1.25,.26,18);wing(-1.3,-.2,.18,12);
+ for(let q=0;q<14;q++)pts.push({lx:0,lz:lerp(-.09,.09,q/13),c:'rgb(30,26,34)',ch:word('fly',j++),bf:1});
+ part('morpho',.92,1,pts)}
+
+const P=parts.flatMap(p=>p.pts),N=P.length;
+const sx=new Float32Array(N),sy=new Float32Array(N),sz=new Float32Array(N);
+let idx=new Uint32Array(N);
+
+/* ---- code panel ---- */
+const CODE={
+paper:["Me dijiste: intentemos esto lento.","Así que te escribí unas flores, poco a poco, letra por letra."],
+ribbon:["Normalmente escribo código por trabajo.","Esta noche lo escribí solo para ti."],
+leaf:["Tú prefieres los sentimientos. Yo también.","Y no con cualquiera: con una sola persona."],
+rose:["Mi Insta ya me habla en español…","creo que es culpa tuya."],
+lily:["Estoy aprendiendo español para hablar contigo sin pausas.","Tú dijiste que aprenderías conmigo. Aprendamos juntos."],
+morpho:["Estas flores nunca se marchitan,","como lo que empieza entre nosotros.","No te muevas… ya viene. 🌸"]};
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const linesEl=document.getElementById('lines'),codeEl=document.getElementById('code');let lastKey='';
+function drawCode(prog){
+ const out=[];let ln=0;
+ for(const pt of parts){const L=CODE[pt.name],tot=L.reduce((a,l)=>a+l.length+1,0);
+  const f=Math.max(0,Math.min(1,(prog-pt.a)/(pt.b-pt.a)));
+  if(f<=0)break;let ch=Math.floor(f*tot);
+  for(const l of L){ln++;if(ch<=0)break;const cut=Math.min(l.length,ch);ch-=l.length+1;out.push([ln,l.slice(0,cut),ch<0])}
+  if(f<1)break;}
+ if(!out.length)out.push([1,'',true]);
+ const last=out[out.length-1];if(prog>=1)last[2]=true;
+ const key=out.length+':'+last[1].length+(prog>=1?'!':'');if(key===lastKey)return;lastKey=key;
+ const done=prog>=1;codeEl.classList.toggle('done',done);
+ const rows=done?99:Math.max(4,Math.floor((innerHeight*(innerWidth<600?.27:.31)-50)/(innerWidth<600?24:21)));
+ linesEl.innerHTML=out.slice(-rows).map(([n,t,c])=>`<div><span class="n">${n}</span><span>${esc(t)}${c?'<span class="cur"></span>':''}</span></div>`).join('');
+}
+
+/* ---- view ---- */
+let W=0,H=0,dpr=1,U=1,cx=0,cy=0;
+const view={ry:.35,rx:.12,zoom:1,px:0,py:0};
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
+ const ph=W<600;U=Math.min(W*(ph?.47:.42),H*(ph?.28:.25));cx=W/2;cy=H*(ph?.21:.17)+U*1.05;lastKey=''}
+addEventListener('resize',resize);resize();
+
+let t0=performance.now();
+const ptrs=new Map();let pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY])});
+cv.addEventListener('pointerup',e=>{ptrs.delete(e.pointerId);pinch=0});
+cv.addEventListener('pointercancel',e=>{ptrs.delete(e.pointerId);pinch=0});
+function zoomAt(mx,my,z){z=Math.max(.6,Math.min(14,z));const k=z/view.zoom;
+ view.px=mx-cx-(mx-cx-view.px)*k;view.py=my-cy-(my-cy-view.py)*k;view.zoom=z}
+cv.addEventListener('pointermove',e=>{const prev=ptrs.get(e.pointerId);if(!prev)return;
+ const cur=[e.clientX,e.clientY];ptrs.set(e.pointerId,cur);
+ if(ptrs.size===1){view.ry+=(cur[0]-prev[0])*.008;view.rx=Math.max(-.6,Math.min(.8,view.rx+(cur[1]-prev[1])*.005))}
+ else if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(pinch)zoomAt((a[0]+b[0])/2,(a[1]+b[1])/2,view.zoom*d/pinch);pinch=d}});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,view.zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
+const reset=()=>{view.zoom=1;view.px=view.py=0;view.rx=.12};
+cv.addEventListener('dblclick',reset);
+document.getElementById('reset').addEventListener('click',reset);
+document.getElementById('replay').addEventListener('click',()=>{t0=performance.now();lastKey=''});
+
+const DUR=11000,F=4;
+function frame(now){
+ const prog=reduce?1:Math.min(1,(now-t0)/DUR);
+ const sway=reduce?0:.22*Math.sin(now*.00035);
+ const ry=view.ry+sway,cr=Math.cos(ry),sr=Math.sin(ry),cxr=Math.cos(view.rx),sxr=Math.sin(view.rx);
+ const flap=reduce?.6:.25+.8*(.5+.5*Math.sin(now*.009)),cf=Math.cos(flap),sf=Math.sin(flap),bob=reduce?0:.03*Math.sin(now*.002);
+ const Z=view.zoom,ox=cx+view.px,oy=cy+view.py;
+ let m=0;
+ for(let i=0;i<N;i++){const q=P[i];if(q.o>prog)continue;
+  let x,y,z;
+  if(q.bf){const ax=Math.abs(q.lx),l=[Math.sign(q.lx)*ax*cf,ax*sf,q.lz];[x,y,z]=place([bfPos[0],bfPos[1]+bob,bfPos[2]],bfB,l)}
+  else [x,y,z]=q.p;
+  const x1=x*cr+z*sr,z1=-x*sr+z*cr,y1=y*cxr-z1*sxr,z2=y*sxr+z1*cxr;
+  const s=F/(F-z2)*U*Z,X=ox+x1*s;let Y=oy-y1*s;
+  const age=(prog-q.o)/.025;if(age<1)Y-=(1-age)*24;
+  if(X<-40||X>W+40||Y<-40||Y>H+40)continue;
+  sx[i]=X;sy[i]=Y;sz[i]=z2;idx[m++]=i}
+ const v=idx.subarray(0,m);v.sort((a,b)=>sz[a]-sz[b]);
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ const fs=Math.max(5,Math.min(64,U*.034*Z));
+ ctx.font=`600 ${fs}px "JetBrains Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let k=0;k<m;k++){const i=v[k],q=P[i];const age=(prog-q.o)/.025;
+  ctx.globalAlpha=age<1?Math.max(0,age):1;ctx.fillStyle=q.c;ctx.fillText(q.ch,sx[i],sy[i])}
+ ctx.globalAlpha=1;
+ drawCode(prog);
+ requestAnimationFrame(frame)}
+document.fonts?.ready.then(()=>{t0=performance.now()});
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
