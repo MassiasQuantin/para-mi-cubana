@@ -182,10 +182,10 @@ function drawCode(prog){
 }
 
 /* ---- view ---- */
-let W=0,H=0,dpr=1,U=1,cx=0,cy=0;
+let W=0,H=0,dpr=1,U=1,cx=0,cy=0,U0=1,cy0=0;const hdr=document.querySelector('header');
 const view={ry:.35,rx:.12,zoom:1,px:0,py:0};
 function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;
- const ph=W<600;U=Math.min(W*(ph?.47:.42),H*(ph?.28:.25));cx=W/2;cy=H*(ph?.21:.17)+U*1.05;lastKey=''}
+ const ph=W<600;U0=U=Math.min(W*(ph?.47:.42),H*(ph?.28:.25));cx=W/2;cy0=cy=H*(ph?.21:.17)+U*1.05;lastKey=''}
 addEventListener('resize',resize);resize();
 
 let t0=performance.now();
@@ -212,6 +212,9 @@ function frame(now){
  const sway=reduce?0:.22*Math.sin(now*.00035);
  const ry=view.ry+sway,cr=Math.cos(ry),sr=Math.sin(ry),cxr=Math.cos(view.rx),sxr=Math.sin(view.rx);
  const flap=reduce?.6:.25+.8*(.5+.5*Math.sin(now*.009)),cf=Math.cos(flap),sf=Math.sin(flap),bob=reduce?0:.03*Math.sin(now*.002);
+ {let Ut=U0,ct=cy0;
+  if(prog>=1){const top=hdr.getBoundingClientRect().bottom+6,bot=H-codeEl.offsetHeight+44;Ut=Math.min(U0,Math.max(40,(bot-top)/2.4));ct=top+Ut*1.38}
+  const k=reduce?1:.07;U+=(Ut-U)*k;cy+=(ct-cy)*k}
  const Z=view.zoom,ox=cx+view.px,oy=cy+view.py;
  let m=0;
  for(let i=0;i<N;i++){const q=P[i];if(q.o>prog)continue;
